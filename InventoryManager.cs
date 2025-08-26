@@ -12,10 +12,44 @@ public class InventoryManager : MonoBehaviour
     public InventoryUI inventoryUI;
 
 
-    public void Add(Items item){
-        Debug.Log("Add メソッドが呼ばれました");
+    public void Add(Items item)
+    {
         items.Add(item);
-        inventoryUI.RefreshUI(items);
+        
+        // 食料アイテムの場合、進捗管理に通知
+        if (IsFoodItem(item.itemName))
+        {
+            GameProgressTracker progressTracker = FindObjectOfType<GameProgressTracker>();
+            if (progressTracker != null)
+            {
+                progressTracker.OnFoodCollected();
+                Debug.Log($"食料アイテム {item.itemName} が追加されました。進捗を記録しました");
+                
+                // 進捗達成時のUI更新
+                if (inventoryUI != null)
+                {
+                    inventoryUI.RefreshUI(items);
+                }
+            }
+            else
+            {
+                Debug.LogWarning("GameProgressTrackerが見つかりません");
+            }
+        }
+        else
+        {
+            // 通常のアイテム追加時はUIを更新
+            if (inventoryUI != null)
+            {
+                inventoryUI.RefreshUI(items);
+            }
+        }
+    }
+    
+    // 食料アイテムかどうかを判定
+    bool IsFoodItem(string itemName)
+    {
+        return itemName == "Cheese" || itemName == "Almond" || itemName == "BlueBerry";
     }
 
     public void Remove(Items item){

@@ -27,7 +27,6 @@ public class InventoryUI : MonoBehaviour
     private int selectedQuantity = 1; // 選択された数量
     private Dictionary<string, int> itemDisplayQuantities = new Dictionary<string, int>(); // アイテムの表示用数量を管理
     private Dictionary<string, bool> itemFirstUseFlags = new Dictionary<string, bool>(); // アイテムの初回使用フラグを管理
-    private Dictionary<string, int> itemRemainingQuantities = new Dictionary<string, int>(); // アイテムの残り数量を管理（次回のmaxとして使用）
 
     public void RefreshUI(List<Items> items){
         foreach(Transform child in content){
@@ -102,7 +101,7 @@ public class InventoryUI : MonoBehaviour
         selectedItem = item;
         
         // 数量設定UIを表示
-        ShowQuantityUI();
+        ShowQuantityUI(quantity);
         
         // Woodアイテムの場合は両方のボタンを表示
         if (item.itemType == ItemType.Wood)
@@ -401,37 +400,38 @@ public class InventoryUI : MonoBehaviour
     }
 
     // 数量設定UIを表示
-    void ShowQuantityUI()
+    void ShowQuantityUI(int maxQuantity)
     {
-        if (selectedItem == null) return;
+        Debug.Log($"ShowQuantityUI: 数量設定UIを表示しようとしています。selectedItem: {(selectedItem != null ? selectedItem.itemName : "null")}");
         
-        string itemKey = selectedItem.itemName;
-        
-        // 数量設定UIを表示
-        quantityPanel.SetActive(true);
-        
-        // プラス・マイナスボタンを表示
-        minusButton.SetActive(true);
-        plusButton.SetActive(true);
-        
-        // 選択された数量を初期化
-        if (itemDisplayQuantities.ContainsKey(itemKey))
+        if (quantityPanel != null && selectedItem != null)
         {
-            selectedQuantity = itemDisplayQuantities[itemKey];
+            quantityPanel.SetActive(true);
+            string itemKey = selectedItem.itemName;
+            selectedQuantity = itemDisplayQuantities[itemKey]; // 表示用数量を使用
+            UpdateQuantityText();
+            
+            int maxQuantityFromItem = selectedItem.num > 0 ? selectedItem.num : 1; // ScriptableObjectのnumフィールドを最大値として使用
+            Debug.Log($"ShowQuantityUI: {selectedItem.itemName}の数量設定UIを表示しました。現在の表示数量: {itemDisplayQuantities[itemKey]}, 最大数量: {maxQuantityFromItem}");
+            
+            // +/-ボタンの有効/無効を設定
+            if (minusButton != null)
+            {
+                bool minusInteractable = itemDisplayQuantities[itemKey] > 1;
+                minusButton.GetComponent<Button>().interactable = minusInteractable;
+                Debug.Log($"ShowQuantityUI: マイナスボタンの有効状態: {minusInteractable}");
+            }
+            if (plusButton != null)
+            {
+                bool plusInteractable = itemDisplayQuantities[itemKey] < maxQuantityFromItem;
+                plusButton.GetComponent<Button>().interactable = plusInteractable;
+                Debug.Log($"ShowQuantityUI: プラスボタンの有効状態: {plusInteractable}");
+            }
         }
         else
         {
-            selectedQuantity = 1;
+            Debug.LogWarning($"ShowQuantityUI: quantityPanelまたはselectedItemがnullです。quantityPanel: {(quantityPanel != null ? "存在" : "null")}, selectedItem: {(selectedItem != null ? "存在" : "null")}");
         }
-        
-        // 数量テキストを更新
-        UpdateSelectedItemNumText();
-        
-        // ボタンの有効性を設定
-        minusButton.GetComponent<Button>().interactable = (selectedQuantity > 1);
-        plusButton.GetComponent<Button>().interactable = (selectedQuantity < GetMaxQuantity(selectedItem));
-        
-        Debug.Log($"ShowQuantityUI: {itemKey}の数量選択UIを表示しました。選択数量: {selectedQuantity}");
     }
     
     // 数量設定UIを非表示
@@ -759,7 +759,7 @@ public class InventoryUI : MonoBehaviour
         // }
         
         // 残りの数量を計算
-        // 1回目だけはScriptableObjectの設定値（最大値）を使用、2回目以降は前回の残り数量を使用
+        // 1回目だけはScriptableObjectの設定値（最大値）を使用、2回目以降は現在の表示用数量を使用
         int currentMaxQuantity;
         
         // 初回使用かどうかをチェック
@@ -773,9 +773,9 @@ public class InventoryUI : MonoBehaviour
         }
         else
         {
-            // 2回目以降は、前回の残り数量を使用
-            currentMaxQuantity = itemRemainingQuantities[itemKey];
-            Debug.Log($"ConsumeItemQuantity: {item.itemName}の2回目以降 - 前回の残り数量: {currentMaxQuantity}");
+            // 2回目以降は、現在の表示用数量を使用
+            currentMaxQuantity = itemDisplayQuantities[itemKey];
+            Debug.Log($"ConsumeItemQuantity: {item.itemName}の2回目以降 - 現在の表示用数量: {currentMaxQuantity}");
             Debug.Log($"ConsumeItemQuantity: 初回使用フラグの状態: itemFirstUseFlags[{itemKey}] = {itemFirstUseFlags[itemKey]}");
         }
         
@@ -787,29 +787,24 @@ public class InventoryUI : MonoBehaviour
         {
             // 残りが0以下になった場合は、表示用数量も0に設定
             itemDisplayQuantities[itemKey] = 0;
-            itemRemainingQuantities[itemKey] = 0; // 残り数量も0に設定
             Debug.Log($"ConsumeItemQuantity: {item.itemName}の残り数量: 0 (現在の数量に達しました)");
-            Debug.Log($"ConsumeItemQuantity: itemDisplayQuantities[{itemKey}]を0に設定しました（UI表示用）");
-            Debug.Log($"ConsumeItemQuantity: itemRemainingQuantities[{itemKey}]を0に設定しました（次回のmax用）");
+            Debug.Log($"ConsumeItemQuantity: itemDisplayQuantities[{itemKey}]を0に設定しました");
             
             // UIの表示を更新
             UpdateItemDisplayQuantity(itemKey, 0);
         }
         else
         {
-            // 残りがある場合は、表示用数量を更新（残り数量を表示）
-            itemDisplayQuantities[itemKey] = remainingQuantity; // 残り数量（UI表示用）
-            itemRemainingQuantities[itemKey] = remainingQuantity; // 残り数量（次回のmax用）
+            // 残りがある場合は、表示用数量を更新
+            itemDisplayQuantities[itemKey] = remainingQuantity;
             Debug.Log($"ConsumeItemQuantity: {item.itemName}の残り数量: {remainingQuantity}");
-            Debug.Log($"ConsumeItemQuantity: itemDisplayQuantities[{itemKey}]を{remainingQuantity}に設定しました（UI表示用 - 残り数量）");
-            Debug.Log($"ConsumeItemQuantity: itemRemainingQuantities[{itemKey}]を{remainingQuantity}に設定しました（次回のmax用）");
+            Debug.Log($"ConsumeItemQuantity: itemDisplayQuantities[{itemKey}]を{remainingQuantity}に設定しました");
             
             // UIの表示を更新
             UpdateItemDisplayQuantity(itemKey, remainingQuantity);
         }
         
-        Debug.Log($"ConsumeItemQuantity: 終了時のitemDisplayQuantities[{itemKey}] = {itemDisplayQuantities[itemKey]} (UI表示用)");
-        Debug.Log($"ConsumeItemQuantity: 終了時のitemRemainingQuantities[{itemKey}] = {itemRemainingQuantities[itemKey]} (次回使用時のmaxとして保存)");
+        Debug.Log($"ConsumeItemQuantity: 終了時のitemDisplayQuantities[{itemKey}] = {itemDisplayQuantities[itemKey]}");
         Debug.Log($"ConsumeItemQuantity: 終了時の初回使用フラグ: itemFirstUseFlags[{itemKey}] = {itemFirstUseFlags[itemKey]}");
     }
     

@@ -46,5 +46,17 @@ public class WellController : MonoBehaviour
         {
             Debug.LogError("PlayerStatus component not found!");
         }
+        
+        // 進捗管理に通知
+        GameProgressTracker progressTracker = FindObjectOfType<GameProgressTracker>();
+        if (progressTracker != null)
+        {
+            progressTracker.OnWaterDrunk();
+            Debug.Log("井戸から水を飲んだ進捗を記録しました");
+        }
+        else
+        {
+            Debug.LogWarning("GameProgressTrackerが見つかりません");
+        }
     }
 }
